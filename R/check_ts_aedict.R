@@ -165,8 +165,6 @@ meddra_version_string <- function(x) {
 #' check_ts_aedict(TS5)
 #' check_ts_aedict(TS6)
 #' check_ts_aedict(rbind(TS1, TS1))
-
-
 check_ts_aedict <- function(TS) {
   ### First check that required variables exist and return a message if they don't
   if (TS %lacks_any% c("TSPARMCD", "TSVAL")) {
