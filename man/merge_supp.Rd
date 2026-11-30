@@ -23,14 +23,19 @@ is returned unchanged.
 Required columns in \code{supp}:
 \itemize{
 \item STUDYID, RDOMAIN, USUBJID, QNAM, QVAL
-\item For non-DM domains also require: IDVAR, IDVARVAL (used to recover SEQ)
+\item For non-DM domains also require: IDVAR, IDVARVAL (used to recover the
+record identifier)
 }
 
+The record identifier recovered from \code{IDVARVAL} is the \code{--SEQ} variable for
+most domains. \code{SV} is the exception: it has no \code{--SEQ} variable, so
+\code{VISITNUM} is used instead and \code{data} must contain \code{VISITNUM}.
+
 \code{SUBJID} is optional in \code{supp}. When it is present it is added to the merge
-keys (\code{STUDYID}, \code{USUBJID}, \code{SUBJID}), together with the domain sequence
-variable for non-DM domains, so SUPP datasets that carry a subject identifier
-are merged at the correct granularity. \code{SUBJID} must then also exist in
-\code{data}; if it does not, a warning is issued and \code{SUBJID} is ignored as a key.
+keys (\code{STUDYID}, \code{USUBJID}, \code{SUBJID}), together with the record identifier
+for non-DM domains, so SUPP datasets that carry a subject identifier are
+merged at the correct granularity. \code{SUBJID} must then also exist in \code{data};
+if it does not, a warning is issued and \code{SUBJID} is ignored as a key.
 
 If \code{QLABEL} exists in \code{supp}, variable labels are applied to the new columns.
 }
@@ -78,5 +83,25 @@ suppdm <- data.frame(
   stringsAsFactors = FALSE
 )
 merge_supp(dm, suppdm)
+
+# Example 4: SV has no SVSEQ -> SUPPSV is merged on VISITNUM
+sv <- data.frame(
+  STUDYID = "S1",
+  USUBJID = c("S1-01", "S1-01"),
+  DOMAIN = "SV",
+  VISITNUM = c(1, 2),
+  stringsAsFactors = FALSE
+)
+suppsv <- data.frame(
+  STUDYID = "S1",
+  RDOMAIN = "SV",
+  USUBJID = c("S1-01", "S1-01"),
+  IDVAR = "VISITNUM",
+  IDVARVAL = c("1", "2"),
+  QNAM = "SVUPDES",
+  QVAL = c("", "Dose reduced"),
+  stringsAsFactors = FALSE
+)
+merge_supp(sv, suppsv)
 
 }

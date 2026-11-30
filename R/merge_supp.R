@@ -6,13 +6,18 @@
 #'
 #' Required columns in `supp`:
 #' - STUDYID, RDOMAIN, USUBJID, QNAM, QVAL
-#' - For non-DM domains also require: IDVAR, IDVARVAL (used to recover SEQ)
+#' - For non-DM domains also require: IDVAR, IDVARVAL (used to recover the
+#'   record identifier)
+#'
+#' The record identifier recovered from `IDVARVAL` is the `--SEQ` variable for
+#' most domains. `SV` is the exception: it has no `--SEQ` variable, so
+#' `VISITNUM` is used instead and `data` must contain `VISITNUM`.
 #'
 #' `SUBJID` is optional in `supp`. When it is present it is added to the merge
-#' keys (`STUDYID`, `USUBJID`, `SUBJID`), together with the domain sequence
-#' variable for non-DM domains, so SUPP datasets that carry a subject identifier
-#' are merged at the correct granularity. `SUBJID` must then also exist in
-#' `data`; if it does not, a warning is issued and `SUBJID` is ignored as a key.
+#' keys (`STUDYID`, `USUBJID`, `SUBJID`), together with the record identifier
+#' for non-DM domains, so SUPP datasets that carry a subject identifier are
+#' merged at the correct granularity. `SUBJID` must then also exist in `data`;
+#' if it does not, a warning is issued and `SUBJID` is ignored as a key.
 #'
 #' If `QLABEL` exists in `supp`, variable labels are applied to the new columns.
 #'
@@ -65,6 +70,26 @@
 #'   stringsAsFactors = FALSE
 #' )
 #' merge_supp(dm, suppdm)
+#'
+#' # Example 4: SV has no SVSEQ -> SUPPSV is merged on VISITNUM
+#' sv <- data.frame(
+#'   STUDYID = "S1",
+#'   USUBJID = c("S1-01", "S1-01"),
+#'   DOMAIN = "SV",
+#'   VISITNUM = c(1, 2),
+#'   stringsAsFactors = FALSE
+#' )
+#' suppsv <- data.frame(
+#'   STUDYID = "S1",
+#'   RDOMAIN = "SV",
+#'   USUBJID = c("S1-01", "S1-01"),
+#'   IDVAR = "VISITNUM",
+#'   IDVARVAL = c("1", "2"),
+#'   QNAM = "SVUPDES",
+#'   QVAL = c("", "Dose reduced"),
+#'   stringsAsFactors = FALSE
+#' )
+#' merge_supp(sv, suppsv)
 #'
 #' @export
 #' @importFrom dplyr left_join
@@ -128,6 +153,21 @@ merge_supp <- function(data, supp) {
     ))
   }
 
+  # Variable that identifies a record of the parent domain. Most domains use
+  # --SEQ, but SV has no SVSEQ and is identified by VISITNUM instead.
+  seq_key <- if (identical(data_domain, "SV")) {
+    "VISITNUM"
+  } else {
+    paste0(data_domain, "SEQ")
+  }
+
+  if (data_domain != "DM" && !(seq_key %in% names(data))) {
+    stop(sprintf(
+      "`data` does not contain `%s`, which is required to merge %s records with SUPP%s",
+      seq_key, data_domain, data_domain
+    ))
+  }
+
   # Determine merge keys. SUBJID is not a standard SUPP identifier, but some
   # SUPP datasets carry it (typically SUPPDM); when present it must take part
   # in the merge, otherwise qualifiers can be attached to the wrong record.
@@ -167,16 +207,28 @@ merge_supp <- function(data, supp) {
     }
     SEQVAR <- seqvar_vals
 
+    # The identifier named by IDVAR must be the one the parent domain uses
+    if (!identical(SEQVAR, seq_key)) {
+      stop(sprintf(
+        "`supp$IDVAR` is `%s`, but %s records are identified by `%s`; please check the SUPP dataset",
+        SEQVAR, data_domain, seq_key
+      ))
+    }
+
     wide_data <- tidyr::pivot_wider(
       data = supp,
       id_cols = tidyselect::all_of(c(supp_id_cols, "IDVAR", "IDVARVAL")),
       names_from = tidyselect::all_of("QNAM"),
       values_from = tidyselect::all_of("QVAL")
     )
-    wide_data[[SEQVAR]] <- as.double(wide_data[["IDVARVAL"]])
+    wide_data[[seq_key]] <- as.double(wide_data[["IDVARVAL"]])
     wide_data[["IDVAR"]] <- NULL
     wide_data[["IDVARVAL"]] <- NULL
   }
+
+  # RDOMAIN only says where the qualifier came from; it is not part of the
+  # parent domain and must not be carried into the merged dataset
+  wide_data[["RDOMAIN"]] <- NULL
 
   # Apply labels when QLABEL exists
   if ("QLABEL" %in% names(supp)) {
@@ -195,7 +247,7 @@ merge_supp <- function(data, supp) {
     merge_data <- dplyr::left_join(
       data,
       wide_data,
-      by = c(merge_keys, paste0(data_domain, "SEQ"))
+      by = c(merge_keys, seq_key)
     )
   }
 
