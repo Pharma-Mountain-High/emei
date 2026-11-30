@@ -26,10 +26,16 @@ Required columns in \code{supp}:
 \item For non-DM domains also require: IDVAR, IDVARVAL (used to recover SEQ)
 }
 
+\code{SUBJID} is optional in \code{supp}. When it is present it is added to the merge
+keys (\code{STUDYID}, \code{USUBJID}, \code{SUBJID}), together with the domain sequence
+variable for non-DM domains, so SUPP datasets that carry a subject identifier
+are merged at the correct granularity. \code{SUBJID} must then also exist in
+\code{data}; if it does not, a warning is issued and \code{SUBJID} is ignored as a key.
+
 If \code{QLABEL} exists in \code{supp}, variable labels are applied to the new columns.
 }
 \examples{
-# Example 1: Empty SUPP → returns original data
+# Example 1: Empty SUPP -> returns original data
 dm <- data.frame(STUDYID = "S1", USUBJID = c("01", "02"), DOMAIN = "DM")
 suppdm <- dm[0, ] # 0-row SUPPDM
 merge_supp(dm, suppdm)
@@ -53,5 +59,24 @@ suppae <- data.frame(
   stringsAsFactors = FALSE
 )
 merge_supp(ae, suppae)
+
+# Example 3: SUPP carrying SUBJID -> SUBJID joins the merge keys
+dm <- data.frame(
+  STUDYID = "S1",
+  USUBJID = c("S1-01", "S1-02"),
+  SUBJID = c("01", "02"),
+  DOMAIN = "DM",
+  stringsAsFactors = FALSE
+)
+suppdm <- data.frame(
+  STUDYID = "S1",
+  RDOMAIN = "DM",
+  USUBJID = c("S1-01", "S1-02"),
+  SUBJID = c("01", "02"),
+  QNAM = c("RACEOTH", "RACEOTH"),
+  QVAL = c("Other A", "Other B"),
+  stringsAsFactors = FALSE
+)
+merge_supp(dm, suppdm)
 
 }

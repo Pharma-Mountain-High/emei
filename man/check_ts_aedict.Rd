@@ -66,7 +66,6 @@ check_ts_aedict(TS4)
 check_ts_aedict(TS5)
 check_ts_aedict(TS6)
 check_ts_aedict(rbind(TS1, TS1))
-
 }
 \author{
 Jh
