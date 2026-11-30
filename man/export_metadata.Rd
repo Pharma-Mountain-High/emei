@@ -77,9 +77,9 @@ export_metadata(
 
 }
 \seealso{
-Other utils_rpt: 
-\code{\link{convert_var_to_ascii}()},
-\code{\link{truncate_var_strings}()}
+Other utils_rpt:
+\code{\link[=convert_var_to_ascii]{convert_var_to_ascii()}},
+\code{\link[=truncate_var_strings]{truncate_var_strings()}}
 }
 \concept{utils_rpt}
 \keyword{utils_rpt}

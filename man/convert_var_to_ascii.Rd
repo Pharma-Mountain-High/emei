@@ -41,9 +41,9 @@ df <- data.frame(
 convert_var_to_ascii(df, "var")
 }
 \seealso{
-Other utils_rpt: 
-\code{\link{export_metadata}()},
-\code{\link{truncate_var_strings}()}
+Other utils_rpt:
+\code{\link[=export_metadata]{export_metadata()}},
+\code{\link[=truncate_var_strings]{truncate_var_strings()}}
 }
 \concept{utils_rpt}
 \keyword{internal}

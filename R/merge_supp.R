@@ -8,6 +8,12 @@
 #' - STUDYID, RDOMAIN, USUBJID, QNAM, QVAL
 #' - For non-DM domains also require: IDVAR, IDVARVAL (used to recover SEQ)
 #'
+#' `SUBJID` is optional in `supp`. When it is present it is added to the merge
+#' keys (`STUDYID`, `USUBJID`, `SUBJID`), together with the domain sequence
+#' variable for non-DM domains, so SUPP datasets that carry a subject identifier
+#' are merged at the correct granularity. `SUBJID` must then also exist in
+#' `data`; if it does not, a warning is issued and `SUBJID` is ignored as a key.
+#'
 #' If `QLABEL` exists in `supp`, variable labels are applied to the new columns.
 #'
 #' @param data data frame. Parent SDTM domain (e.g., AE, CM, DM, ...)
@@ -16,7 +22,7 @@
 #' @return data frame. Merged dataset; or original `data` when `supp` is empty
 #'
 #' @examples
-#' # Example 1: Empty SUPP → returns original data
+#' # Example 1: Empty SUPP -> returns original data
 #' dm <- data.frame(STUDYID = "S1", USUBJID = c("01", "02"), DOMAIN = "DM")
 #' suppdm <- dm[0, ] # 0-row SUPPDM
 #' merge_supp(dm, suppdm)
@@ -40,6 +46,25 @@
 #'   stringsAsFactors = FALSE
 #' )
 #' merge_supp(ae, suppae)
+#'
+#' # Example 3: SUPP carrying SUBJID -> SUBJID joins the merge keys
+#' dm <- data.frame(
+#'   STUDYID = "S1",
+#'   USUBJID = c("S1-01", "S1-02"),
+#'   SUBJID = c("01", "02"),
+#'   DOMAIN = "DM",
+#'   stringsAsFactors = FALSE
+#' )
+#' suppdm <- data.frame(
+#'   STUDYID = "S1",
+#'   RDOMAIN = "DM",
+#'   USUBJID = c("S1-01", "S1-02"),
+#'   SUBJID = c("01", "02"),
+#'   QNAM = c("RACEOTH", "RACEOTH"),
+#'   QVAL = c("Other A", "Other B"),
+#'   stringsAsFactors = FALSE
+#' )
+#' merge_supp(dm, suppdm)
 #'
 #' @export
 #' @importFrom dplyr left_join
@@ -103,11 +128,31 @@ merge_supp <- function(data, supp) {
     ))
   }
 
+  # Determine merge keys. SUBJID is not a standard SUPP identifier, but some
+  # SUPP datasets carry it (typically SUPPDM); when present it must take part
+  # in the merge, otherwise qualifiers can be attached to the wrong record.
+  subjid_key <- character(0)
+  if ("SUBJID" %in% names(supp)) {
+    if ("SUBJID" %in% names(data)) {
+      subjid_key <- "SUBJID"
+    } else {
+      warning(
+        "`supp` contains SUBJID but `data` does not; ",
+        "SUBJID is ignored as a merge key.",
+        call. = FALSE
+      )
+    }
+  }
+  merge_keys <- c("STUDYID", "USUBJID", subjid_key)
+
+  # Columns that keep one SUPP record per row when reshaping to wide
+  supp_id_cols <- c("STUDYID", "RDOMAIN", "USUBJID", subjid_key)
+
   # Reshape SUPP to wide and prepare for merge
   if (data_domain == "DM") {
     wide_data <- tidyr::pivot_wider(
       data = supp,
-      id_cols = tidyselect::all_of(c("STUDYID", "RDOMAIN", "USUBJID")),
+      id_cols = tidyselect::all_of(supp_id_cols),
       names_from = tidyselect::all_of("QNAM"),
       values_from = tidyselect::all_of("QVAL")
     )
@@ -124,7 +169,7 @@ merge_supp <- function(data, supp) {
 
     wide_data <- tidyr::pivot_wider(
       data = supp,
-      id_cols = tidyselect::all_of(c("STUDYID", "RDOMAIN", "USUBJID", "IDVAR", "IDVARVAL")),
+      id_cols = tidyselect::all_of(c(supp_id_cols, "IDVAR", "IDVARVAL")),
       names_from = tidyselect::all_of("QNAM"),
       values_from = tidyselect::all_of("QVAL")
     )
@@ -145,9 +190,13 @@ merge_supp <- function(data, supp) {
 
   # Merge back to parent domain
   if (data_domain == "DM") {
-    merge_data <- dplyr::left_join(data, wide_data, by = c("STUDYID", "USUBJID"))
+    merge_data <- dplyr::left_join(data, wide_data, by = merge_keys)
   } else {
-    merge_data <- dplyr::left_join(data, wide_data, by = c("STUDYID", "USUBJID", paste0(data_domain, "SEQ")))
+    merge_data <- dplyr::left_join(
+      data,
+      wide_data,
+      by = c(merge_keys, paste0(data_domain, "SEQ"))
+    )
   }
 
   return(merge_data)
