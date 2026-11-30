@@ -270,15 +270,19 @@ test_that("check_ss_ssstat_ssorres fails when required variables are missing", {
 })
 
 # Tests for check_ts_aedict() ----
-test_that("check_ts_aedict returns pass when AE dictionary version is populated", {
-  # 2026年2月，应该使用 28.1 (2025年11月后的版本)
+ts_aedict <- function(tsval, parmcd = "AEDICT") {
+  data.frame(TSPARMCD = parmcd, TSVAL = tsval, stringsAsFactors = FALSE)
+}
+test_that("check_ts_aedict() ignores records other than AEDICT", {
+  # This is the scenario that started failing once the calendar rolled past
+  # the first Monday of November 2026
+  testthat::local_mocked_bindings(current_meddra_version = function(...) "28.1")
   TS <- data.frame(
     TSPARMCD = c("AEDICT", "STUDYID", "SDATE"),
     TSVAL = c("MEDDRA 28.1", "ABC123", "2020-01-01"),
     stringsAsFactors = FALSE
   )
-  result <- check_ts_aedict(TS)
-  expect_true(result)
+  expect_true(check_ts_aedict(TS))
 })
 
 test_that("check_ts_aedict returns fail when AEDICT value is missing", {
@@ -303,15 +307,19 @@ test_that("check_ts_aedict returns fail when AEDICT parameter is not present", {
   expect_match(attr(result, "msg"), "AEDICT")
 })
 
-test_that("check_ts_aedict handles NA values in TSVAL", {
+test_that("check_ts_aedict() handles NA in TSVAL among other TSPARMCD rows", {
+  testthat::local_mocked_bindings(current_meddra_version = function(...) "29.1")
   TS <- data.frame(
     TSPARMCD = c("AEDICT", "STUDYID", "SDATE"),
-    TSVAL = c(NA, "ABC123", "2020-01-01"),
+    TSVAL = c(NA_character_, "ABC123", "2020-01-01"),
     stringsAsFactors = FALSE
   )
-  result <- check_ts_aedict(TS)
-  expect_false(result)
+  res <- check_ts_aedict(TS)
+  expect_false(res)
+  # NA 必须命中“缺值”分支，而不是“版本过期”分支
+  expect_match(attr(res, "msg"), "No value in TS.TSVAL", fixed = TRUE)
 })
+
 
 test_that("check_ts_aedict fails when required variables are missing", {
   TS <- data.frame(
@@ -325,7 +333,9 @@ test_that("check_ts_aedict fails when required variables are missing", {
 
 # Tests for check_ts_cmdict() ----
 test_that("check_ts_cmdict returns pass when CM dictionary version is populated", {
-  # 2026年2月，应该使用 SEPTEMBER 1, 2025 (2025年11月后的版本)
+  testthat::local_mocked_bindings(
+    current_whodrug_version = function(...) "WHODRUG GLOBAL B3 SEPTEMBER 1, 2025"
+  )
   TS <- data.frame(
     TSPARMCD = c("CMDICT", "STUDYID", "SDATE"),
     TSVAL = c("WHODRUG GLOBAL B3 SEPTEMBER 1, 2025", "ABC123", "2020-01-01"),
@@ -334,6 +344,7 @@ test_that("check_ts_cmdict returns pass when CM dictionary version is populated"
   result <- check_ts_cmdict(TS)
   expect_true(result)
 })
+
 
 test_that("check_ts_cmdict returns fail when CMDICT value is missing", {
   TS <- data.frame(

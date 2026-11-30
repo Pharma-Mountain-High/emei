@@ -1,3 +1,33 @@
+#' Current WHODrug Global version as of a given date
+#'
+#' Built on `current_release_date()`. WHODrug Global publishes on March 1 and
+#' September 1, and TSVAL is expected to read
+#' `"WHODRUG GLOBAL B3 MARCH 1, 2026"`.
+#'
+#' The month name is taken from a fixed lookup rather than `format(date, "%B")`,
+#' because `%B` returns locale specific names, so a Chinese locale would yield
+#' a translated month name and the string comparison would fail.
+#'
+#' @param date `Date`. Date to evaluate. Defaults to today.
+#'
+#' @return character string such as `"WHODRUG GLOBAL B3 MARCH 1, 2026"`.
+#'
+#' @noRd
+current_whodrug_version <- function(date = Sys.Date()) {
+  release <- current_release_date(date)
+
+  months <- c(
+    "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+    "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
+  )
+  month <- months[as.integer(format(release, "%m"))]
+
+  paste0(
+    "WHODRUG GLOBAL B3 ", month, " 1, ",
+    as.integer(format(release, "%Y"))
+  )
+}
+
 #' @title Check for missing WHODrug version in TS
 #'
 #' @description This check looks for missing WHODrug version;
@@ -66,62 +96,45 @@
 check_ts_cmdict <- function(TS) {
   ### First check that required variables exist and return a message if they don't
   if (TS %lacks_any% c("TSPARMCD", "TSVAL")) {
-    fail(lacks_msg(TS, c("TSPARMCD", "TSVAL")))
-  } else {
-    ### identify current WHODrug version
+    return(fail(lacks_msg(TS, c("TSPARMCD", "TSVAL"))))
+  }
 
-    t <- Sys.Date()
-    y <- substring(t, 1, 4)
+  ### Identify the current WHODrug version, derived from today's date.
+  ### Kept in a separate helper so tests can pin it instead of depending on
+  ### the clock.
+  whodrug_version <- current_whodrug_version()
 
-    may <- seq(as.Date(paste0(y, "-05-01")), as.Date(paste0(y, "-05-07")), by = "1 day")
-    date1 <- may[weekdays(may) == "Monday"]
+  ### Subset TS to only CMDICT record
+  mydf <- subset(TS, TS$TSPARMCD == "CMDICT", c("TSPARMCD", "TSVAL"))
 
-    nov <- seq(as.Date(paste0(y, "-11-01")), as.Date(paste0(y, "-11-07")), by = "1 day")
-    date2 <- nov[weekdays(nov) == "Monday"]
+  if (nrow(mydf) < 1) {
+    return(fail("No record where TS.TSPARMCD=CMDICT. "))
+  }
+  if (nrow(mydf) > 1) {
+    return(fail("Multiple records where TS.TSPARMCD=CMDICT. ", mydf))
+  }
 
-    # Work out the main WHODrug version of the year eg March 1, 2021
+  ### Adding calculated WHODrug Version so it is included in the dataframe that
+  ### is returned if the check fails
+  mydf <- mydf %>%
+    mutate(Current_WHODRUG_ver = whodrug_version)
 
-    # if today is before the first Monday of May, WHODrug version is the previous version, ie SEPTEMBER 1, 2020
-    # if today is after the first Monday of November, WHODrug version is the next version, ie SEPTEMBER 1, 2021
-    whodrug_ver <- case_when(
-      t < date1 ~ paste0("SEPTEMBER 1, ", as.numeric(y) - 1),
-      t >= date1 & t < date2 ~ paste0("MARCH 1, ", as.numeric(y)),
-      t >= date2 ~ paste0("SEPTEMBER 1, ", as.numeric(y))
+  whodrug <- trimws(mydf$TSVAL)
+
+  if (is_sas_na(whodrug)) {
+    fail("No value in TS.TSVAL where TS.TSPARMCD=CMDICT. ", mydf)
+  } else if (!identical(toupper(whodrug), toupper(whodrug_version))) {
+    fail(
+      paste(
+        "WHODrug version in TS.TSVAL where TS.TSPARMCD=CMDICT is not latest version as of",
+        Sys.Date(),
+        "or not an exact string match."
+      ),
+      mydf
     )
-
-    version <- paste0("WHODRUG GLOBAL B3 ", whodrug_ver)
-
-    ### Subset TS to only CMDICT record
-    mydf <- subset(TS, TS$TSPARMCD == "CMDICT", c("TSPARMCD", "TSVAL"))
-    ### Print to report
-
-    ### Pass if WHODrug version is populated
-    if (nrow(mydf) == 1) {
-      ### Adding calculated WHODrug Version so it is included in the dataframe that is returned if the check fails
-      mydf <- mydf %>%
-        mutate(Current_WHODRUG_ver = version)
-
-      whodrug <- mydf %>%
-        select(TSVAL) %>%
-        pull() %>%
-        trimws()
-
-      if (is_sas_na(whodrug)) {
-        fail("No value in TS.TSVAL where TS.TSPARMCD=CMDICT. ", mydf)
-      } else if (toupper(whodrug) != toupper(version)) {
-        fail(paste("WHODrug version in TS.TSVAL where TS.TSPARMCD=CMDICT is not latest version as of", Sys.Date(), "or not an exact string match."), mydf)
-      } else {
-        if (grepl("WHODRUG", toupper(mydf$TSVAL), ignore.case = TRUE)) {
-          pass()
-        } else {
-          fail("The string `WHODRUG` not found in TS.TSVAL where TS.TSPARMCD=CMDICT. ", mydf)
-        }
-      }
-      ### Return message if WHODrug version is not populated in TS
-    } else if (nrow(mydf) < 1) {
-      fail("No record where TS.TSPARMCD=CMDICT. ")
-    } else if (nrow(mydf) > 1) {
-      fail("Multiple records where TS.TSPARMCD=CMDICT. ", mydf)
-    }
+  } else if (!grepl("WHODRUG", whodrug, ignore.case = TRUE)) {
+    fail("The string `WHODRUG` not found in TS.TSVAL where TS.TSPARMCD=CMDICT. ", mydf)
+  } else {
+    pass()
   }
 }
