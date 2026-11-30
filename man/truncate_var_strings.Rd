@@ -46,9 +46,9 @@ truncate_var_strings(AE, var_name = "AETERM", trunc_length = 50)
 
 }
 \seealso{
-Other utils_rpt: 
-\code{\link{convert_var_to_ascii}()},
-\code{\link{export_metadata}()}
+Other utils_rpt:
+\code{\link[=convert_var_to_ascii]{convert_var_to_ascii()}},
+\code{\link[=export_metadata]{export_metadata()}}
 }
 \author{
 Stella Banjo(HackR 2021)

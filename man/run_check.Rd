@@ -84,9 +84,9 @@ run_check(
 )
 }
 \seealso{
-Other ex_rpt: 
-\code{\link{report_to_xlsx}()},
-\code{\link{run_all_checks}()}
+Other ex_rpt:
+\code{\link[=report_to_xlsx]{report_to_xlsx()}},
+\code{\link[=run_all_checks]{run_all_checks()}}
 }
 \concept{ex_rpt}
 \keyword{ex_rpt}

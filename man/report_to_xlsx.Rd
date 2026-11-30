@@ -72,9 +72,9 @@ report_to_xlsx(res = res, outfile = fileName)
 
 }
 \seealso{
-Other ex_rpt: 
-\code{\link{run_all_checks}()},
-\code{\link{run_check}()}
+Other ex_rpt:
+\code{\link[=run_all_checks]{run_all_checks()}},
+\code{\link[=run_check]{run_check()}}
 }
 \concept{ex_rpt}
 \keyword{ex_rpt}
