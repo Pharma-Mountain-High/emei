@@ -75,9 +75,9 @@ all_rec <- run_all_checks(
 
 }
 \seealso{
-Other ex_rpt: 
-\code{\link{report_to_xlsx}()},
-\code{\link{run_check}()}
+Other ex_rpt:
+\code{\link[=report_to_xlsx]{report_to_xlsx()}},
+\code{\link[=run_check]{run_check()}}
 }
 \concept{ex_rpt}
 \keyword{ex_rpt}

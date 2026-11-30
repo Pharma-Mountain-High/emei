@@ -1,3 +1,8 @@
+# Emei 1.0
+
+* merge_supp 允许supp中有SUBJID
+* 更新dict 相关function，自动更新最新版本
+
 # Emei 0.7
 
 * 增加药物过量不良事件输出
